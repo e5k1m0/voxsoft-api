@@ -1,0 +1,703 @@
+openapi: 3.1.0
+info:
+  title: API VoxSoft
+  version: "1.1.0"
+  summary: Référentiel produit et cote d'occasion en euros des jeux vidéo, des BD, mangas et comics, et des cartes à collectionner.
+  description: |
+    Fiche produit et cote d'occasion, en euros, pour trois univers :
+
+    - jeux vidéo rétro et récents, par EAN-13 ;
+    - BD, mangas et comics, par ISBN-13 ;
+    - cartes à collectionner Pokémon, Magic: The Gathering et One Piece Card Game, par nom, numéro ou série,
+      avec une cote par finition, et leurs produits scellés.
+
+    Accès réservé aux professionnels, après validation du projet. Consommation en jetons : 1 jeton par référence
+    délivrée avec sa cote, une même référence ne comptant qu'une fois par jour. Un champ inconnu est absent de la
+    réponse (jamais `null`).
+
+    Documentation complète : https://github.com/e5k1m0/voxsoft-api/tree/master/docs
+  contact:
+    name: VoxSoft
+    url: https://voxsoft.fr/go/contact.php
+  termsOfService: https://voxsoft.fr/go/cgu.php
+  license:
+    name: Client PHP sous licence MIT ; données soumises aux conditions d'utilisation de VoxSoft
+    url: https://voxsoft.fr/go/cgu.php
+servers:
+  - url: https://api.voxsoft.fr
+security:
+  - bearerAuth: []
+  - apiKeyHeader: []
+tags:
+  - name: Jeux vidéo et livres
+    description: Fiche et cote par EAN-13 (jeux vidéo) ou ISBN-13 (BD, mangas, comics).
+  - name: Cartes
+    description: Cartes à collectionner Pokémon, Magic, One Piece et produits scellés.
+  - name: Référentiel cartes
+    description: Jeux, blocs et séries de cartes.
+
+paths:
+  /v1/ean/{code}:
+    get:
+      tags: [Jeux vidéo et livres]
+      operationId: getByEan
+      summary: Fiche et cote d'un jeu vidéo (EAN-13) ou d'un livre (ISBN-13)
+      description: |
+        Un code qui commence par 978 ou 979 est cherché d'abord dans le catalogue des livres. Le champ `universe`
+        indique le type de réponse : `videogame` ou `book`. Coût : 1 jeton, une fois par jour pour un même code.
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: EAN-13 ou ISBN-13, 13 chiffres.
+          schema: { type: string, pattern: '^\d{13}$' }
+          example: "0045496460402"
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Fiche servie.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/VideoGame'
+                  - $ref: '#/components/schemas/Book'
+                discriminator:
+                  propertyName: universe
+                  mapping:
+                    videogame: '#/components/schemas/VideoGame'
+                    book: '#/components/schemas/Book'
+        '304': { description: "Fiche inchangée depuis l'ETag envoyé." }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+
+  /v1/cards/search:
+    get:
+      tags: [Cartes]
+      operationId: searchCards
+      summary: Chercher une carte ou un produit scellé
+      description: |
+        Nom français ou anglais, numéro (« pikachu 58/102 »), code imprimé (« OP01-120 »). Tolère les fautes de
+        frappe. Les résultats ne portent pas de cote. Coût : 1 jeton par tranche de 10 résultats, 1 au minimum.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 100 }
+          example: pikachu 58/102
+        - $ref: '#/components/parameters/GameOptional'
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [card, sealed, booster, display, etb, coffret, deck, blister, tin, kit, lot, autre]
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 20, default: 20 }
+      responses:
+        '200':
+          description: Résultats.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, universe, query, count, meta]
+                properties:
+                  success: { type: boolean, const: true }
+                  universe: { type: string, const: card }
+                  query: { type: string }
+                  count: { type: integer }
+                  cards:
+                    type: array
+                    items: { $ref: '#/components/schemas/CardShort' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+
+  /v1/cards/{id}:
+    get:
+      tags: [Cartes]
+      operationId: getCard
+      summary: Fiche d'une carte et cote par finition
+      description: "Coût : 1 jeton, une fois par jour pour une même carte."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+          example: 513
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Fiche servie.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Card' }
+        '304': { description: "Fiche inchangée depuis l'ETag envoyé." }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+
+  /v1/cards/quotes:
+    get:
+      tags: [Cartes]
+      operationId: getCardQuotes
+      summary: Cotes d'une liste de cartes (50 au plus)
+      description: "Coût : 1 jeton par identifiant demandé, une fois par jour pour une même carte."
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          description: Identifiants de cartes séparés par des virgules, 50 au plus.
+          schema: { type: string, pattern: '^\d+(,\d+)*$' }
+          example: 513,514,515
+      responses:
+        '200':
+          description: Cotes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, universe, count, quotes, meta]
+                properties:
+                  success: { type: boolean, const: true }
+                  universe: { type: string, const: card }
+                  count: { type: integer }
+                  quotes:
+                    type: array
+                    items: { $ref: '#/components/schemas/CardQuoteRow' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+
+  /v1/cards/games:
+    get:
+      tags: [Référentiel cartes]
+      operationId: getCardGames
+      summary: Jeux couverts
+      description: "Coût : 1 jeton."
+      responses:
+        '200':
+          description: Jeux.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, universe, games, meta]
+                properties:
+                  success: { type: boolean, const: true }
+                  universe: { type: string, const: card }
+                  games:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code: { $ref: '#/components/schemas/GameCode' }
+                        name: { type: string, example: Pokémon }
+                        blocs: { type: integer }
+                        series: { type: integer }
+                        cards: { type: integer }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+
+  /v1/cards/blocs:
+    get:
+      tags: [Référentiel cartes]
+      operationId: getCardBlocs
+      summary: Blocs d'un jeu
+      description: "Coût : 1 jeton."
+      parameters:
+        - $ref: '#/components/parameters/GameRequired'
+      responses:
+        '200':
+          description: Blocs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, universe, game, blocs, meta]
+                properties:
+                  success: { type: boolean, const: true }
+                  universe: { type: string, const: card }
+                  game: { $ref: '#/components/schemas/GameCode' }
+                  blocs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        name_en: { type: string }
+                        code: { type: string }
+                        first_release: { type: string, format: date }
+                        last_release: { type: string, format: date }
+                        series: { type: integer }
+                        cards: { type: integer }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /v1/cards/series:
+    get:
+      tags: [Référentiel cartes]
+      operationId: getCardSeries
+      summary: Séries d'un bloc ou d'un jeu
+      description: "Donner `bloc`, ou à défaut `game`. Coût : 1 jeton."
+      parameters:
+        - name: bloc
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1 }
+        - $ref: '#/components/parameters/GameOptional'
+      responses:
+        '200':
+          description: Séries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, universe, series, meta]
+                properties:
+                  success: { type: boolean, const: true }
+                  universe: { type: string, const: card }
+                  series:
+                    type: array
+                    items: { $ref: '#/components/schemas/Series' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /v1/cards/series/{id}:
+    get:
+      tags: [Référentiel cartes]
+      operationId: getSeriesCards
+      summary: Cartes d'une série, dans l'ordre, avec leur cote principale
+      description: |
+        Coût : 1 jeton par carte de la série (une carte déjà servie dans la journée ne compte pas). Si le crédit ne
+        couvre pas la série, l'appel est refusé en 429 sans rien décompter.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Cartes de la série.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, universe, series_id, count, cards, meta]
+                properties:
+                  success: { type: boolean, const: true }
+                  universe: { type: string, const: card }
+                  series_id: { type: integer }
+                  count: { type: integer }
+                  cards:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/CardShort'
+                        - type: object
+                          properties:
+                            argus: { type: number, description: "Cote de la finition principale, en euros. Absent si la carte n'est pas cotée." }
+                            finish: { $ref: '#/components/schemas/Finish' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: "Clé API : `Authorization: Bearer VOTRE_CLÉ`."
+    apiKeyHeader:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+  parameters:
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: ETag d'une réponse précédente ; 304 sans corps si la fiche n'a pas changé.
+      schema: { type: string }
+    GameOptional:
+      name: game
+      in: query
+      required: false
+      schema: { $ref: '#/components/schemas/GameCode' }
+    GameRequired:
+      name: game
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/GameCode' }
+
+  headers:
+    ETag:
+      description: Empreinte de la fiche, à renvoyer dans If-None-Match.
+      schema: { type: string }
+
+  responses:
+    BadRequest:
+      description: Paramètre ou route incorrects.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Clé absente, inconnue ou suspendue, ou abonnement API terminé.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Référence absente du catalogue.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: Limite par minute, crédit du jour ou du mois atteint. Rien n'est décompté.
+      headers:
+        Retry-After:
+          description: Secondes à attendre (limite par minute).
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    UpstreamError:
+      description: Service temporairement indisponible, à réessayer.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [success, error, message]
+      properties:
+        success: { type: boolean, const: false }
+        error:
+          type: string
+          enum: [invalid_ean, invalid_route, invalid_query, invalid_game, invalid_type, invalid_ids, too_many_ids,
+                 unauthorized, not_found, method_not_allowed, rate_limited, server_error, upstream_error]
+        message: { type: string, description: "Texte lisible, susceptible de changer." }
+        credits_needed: { type: integer, description: "429 : jetons que coûtait l'appel." }
+        credits_left: { type: integer, description: "429 : jetons restants." }
+
+    Meta:
+      type: object
+      required: [version, request_id]
+      properties:
+        version: { type: string, const: v1 }
+        source: { type: string, enum: [voxbd, voxcard], description: "Absent pour les jeux vidéo." }
+        updated_at: { type: string, description: "Date de mise à jour de la donnée." }
+        cache_ttl_seconds: { type: integer }
+        request_id: { type: string }
+        credits_used: { type: integer }
+        credits_left: { type: integer }
+
+    Popularity:
+      type: object
+      properties:
+        level: { type: string, enum: [top, high, medium, low] }
+        label: { type: string, enum: [Top ventes, Demande forte, Demande moyenne, Demande faible] }
+
+    HistoryMonth:
+      type: object
+      properties:
+        period: { type: string, description: "Mois en français : « Novembre 24 »." }
+        median_buyback: { type: number }
+
+    PartialDate:
+      type: string
+      description: AAAA-MM-JJ, AAAA-MM ou AAAA selon la précision connue.
+      pattern: '^\d{4}(-\d{2}(-\d{2})?)?$'
+
+    VideoGame:
+      type: object
+      required: [success, universe, meta]
+      properties:
+        success: { type: boolean, const: true }
+        universe: { type: string, const: videogame }
+        ean: { type: string, pattern: '^\d{13}$' }
+        title: { type: string }
+        release_date: { $ref: '#/components/schemas/PartialDate' }
+        popularity: { $ref: '#/components/schemas/Popularity' }
+        platform:
+          type: object
+          properties:
+            code: { type: string, example: gameboy }
+            label: { type: string, example: Game Boy }
+            brand: { type: string, example: Nintendo }
+            support: { type: string, enum: [cartridge, cd], description: "Plateformes rétro." }
+        game:
+          type: object
+          properties:
+            region: { type: string, enum: [PAL, NTSC, NTSC-J, NTSC-U] }
+            is_import: { type: integer, enum: [0, 1] }
+            genre: { type: string }
+            sub_genre: { type: string }
+            franchise: { type: string }
+            tags: { type: array, items: { type: string } }
+            modes: { type: array, items: { type: string } }
+            universes: { type: array, items: { type: string } }
+            perspective: { type: string }
+            publisher: { type: string }
+            developer: { type: string }
+            pegi: { type: integer, enum: [3, 7, 12, 16, 18] }
+        identifiers:
+          type: object
+          properties:
+            asin: { type: string, pattern: '^[A-Z0-9]{10}$' }
+            ebayId: { type: string }
+            rakutenId: { type: string }
+        buyback:
+          type: object
+          required: [currency]
+          properties:
+            currency: { type: string, const: EUR }
+            argus: { type: number, description: "Cote de référence. Rétro cartouche : cote du jeu seul (= retrogaming.loose)." }
+            source: { type: string, enum: [argus, derived_from_evolution_30] }
+            estimated: { type: number, description: "Présent quand source = derived_from_evolution_30." }
+            is_retrogaming: { type: integer, enum: [0, 1] }
+            retrogaming:
+              type: object
+              properties:
+                support: { type: string, enum: [cartridge, cd] }
+                loose: { type: number, description: "Cartouche - cote du jeu seul." }
+                cib: { type: number, description: "Cartouche - cote complet en boîte." }
+        marketplaces:
+          type: object
+          properties:
+            offers:
+              type: array
+              items:
+                type: object
+                properties:
+                  marketplace: { type: string, example: amazon }
+                  link: { type: string, format: uri }
+                  price: { type: number }
+                  shipping: { type: number }
+                  total: { type: number }
+            best:
+              type: object
+              description: Meilleur prix port compris des 30 derniers jours.
+              properties:
+                marketplace: { type: string }
+                total: { type: number }
+        images:
+          type: object
+          properties:
+            cover: { type: string, format: uri }
+            platform: { type: string, format: uri }
+            screenshots:
+              type: array
+              items:
+                type: object
+                properties:
+                  url: { type: string, format: uri }
+                  thumb: { type: string, format: uri }
+                  source: { type: string }
+        videos:
+          type: array
+          items:
+            type: object
+            properties:
+              source: { type: string }
+              embed_url: { type: string, format: uri, description: "YouTube." }
+              name: { type: string }
+              mp4: { type: string, format: uri }
+              hls: { type: string, format: uri }
+              thumb: { type: string, format: uri }
+        history:
+          type: object
+          properties:
+            months:
+              type: array
+              description: 12 derniers mois, du plus ancien au plus récent.
+              items: { $ref: '#/components/schemas/HistoryMonth' }
+        meta: { $ref: '#/components/schemas/Meta' }
+
+    Book:
+      type: object
+      required: [success, universe, meta]
+      properties:
+        success: { type: boolean, const: true }
+        universe: { type: string, const: book }
+        title: { type: string }
+        release_date: { $ref: '#/components/schemas/PartialDate' }
+        popularity: { $ref: '#/components/schemas/Popularity' }
+        book:
+          type: object
+          properties:
+            category: { type: string, enum: [BD, Manga, Comics] }
+            authors: { type: string }
+            publisher: { type: string }
+            series: { type: string }
+            volume: { type: integer }
+            format: { type: string }
+            editions: { type: integer, description: "Nombre d'éditions connues du titre." }
+            is_adult: { type: integer, enum: [0, 1] }
+        buyback:
+          type: object
+          required: [currency]
+          properties:
+            currency: { type: string, const: EUR }
+            argus: { type: number, description: "Cote en euros, arrondie à l'euro. Absent sans cote." }
+            source: { type: string, const: argus }
+            scope: { type: string, enum: [edition, cheapest_edition] }
+            reliability: { type: integer, minimum: 1, maximum: 3 }
+            reliability_label: { type: string }
+            trend_year: { type: integer, description: "Évolution en euros par an." }
+        images:
+          type: object
+          properties:
+            cover: { type: string, format: uri }
+        history:
+          type: object
+          properties:
+            months:
+              type: array
+              items: { $ref: '#/components/schemas/HistoryMonth' }
+        meta: { $ref: '#/components/schemas/Meta' }
+
+    GameCode:
+      type: string
+      enum: [pokemon, magic, one-piece]
+
+    Finish:
+      type: string
+      enum: [normal, reverse, holo, first_edition, nonfoil, foil, etched]
+
+    SealedType:
+      type: string
+      enum: [booster, display, etb, coffret, deck, blister, tin, kit, lot, autre]
+
+    FinishQuote:
+      type: object
+      properties:
+        finish: { $ref: '#/components/schemas/Finish' }
+        label: { type: string, example: Normale }
+        argus: { type: number }
+
+    CardShort:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        name_en: { type: string }
+        game: { $ref: '#/components/schemas/GameCode' }
+        type: { type: string, enum: [card, sealed] }
+        sealed_type: { $ref: '#/components/schemas/SealedType' }
+        series: { type: string }
+        number_label: { type: string, example: 58/102 }
+        rarity: { type: string }
+        variant: { type: string, example: Parallèle }
+        image: { type: string, format: uri }
+
+    Card:
+      type: object
+      required: [success, universe, id, meta]
+      properties:
+        success: { type: boolean, const: true }
+        universe: { type: string, const: card }
+        id: { type: integer }
+        title: { type: string }
+        release_date: { type: string, format: date }
+        card:
+          type: object
+          properties:
+            game: { type: string, example: Pokémon }
+            game_code: { $ref: '#/components/schemas/GameCode' }
+            type: { type: string, enum: [card, sealed] }
+            sealed_type: { $ref: '#/components/schemas/SealedType' }
+            name_en: { type: string }
+            series: { type: string }
+            series_id: { type: integer }
+            series_code: { type: string }
+            printed_code: { type: string }
+            bloc: { type: string }
+            number: { type: string }
+            number_label: { type: string }
+            rarity: { type: string }
+            variant: { type: string }
+            finishes: { type: array, items: { $ref: '#/components/schemas/Finish' } }
+            illustrator: { type: string }
+        images:
+          type: object
+          properties:
+            small: { type: string, format: uri }
+            large: { type: string, format: uri }
+        buyback:
+          type: object
+          description: Absent quand la carte n'a pas de cote.
+          properties:
+            currency: { type: string, const: EUR }
+            argus: { type: number, description: "Cote de la finition principale." }
+            finish: { $ref: '#/components/schemas/Finish' }
+            quotes: { type: array, items: { $ref: '#/components/schemas/FinishQuote' } }
+            price_min: { type: number, description: "Plus basse des cotes par finition." }
+            price_max: { type: number, description: "Plus haute des cotes par finition." }
+            firm: { type: integer, enum: [0, 1] }
+            reliability: { type: integer, minimum: 0, maximum: 100 }
+            reliability_label: { type: string }
+            trend: { type: number, description: "Évolution récente, en %." }
+            date: { type: string, format: date }
+        history:
+          type: object
+          properties:
+            months:
+              type: array
+              description: 24 mois au plus, finition principale.
+              items:
+                type: object
+                properties:
+                  m: { type: string, pattern: '^\d{4}-\d{2}$' }
+                  v: { type: number }
+        meta: { $ref: '#/components/schemas/Meta' }
+
+    CardQuoteRow:
+      type: object
+      required: [id]
+      description: Une carte sans cote n'a que son id.
+      properties:
+        id: { type: integer }
+        currency: { type: string, const: EUR }
+        argus: { type: number }
+        finish: { $ref: '#/components/schemas/Finish' }
+        quotes: { type: array, items: { $ref: '#/components/schemas/FinishQuote' } }
+
+    Series:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        name_en: { type: string }
+        code: { type: string }
+        printed_code: { type: string }
+        bloc: { type: string }
+        release_date: { type: string, format: date }
+        cards: { type: integer }

@@ -47,25 +47,14 @@ class Client
 
     /**
      * Récupère la fiche et la cote d'un jeu vidéo par son EAN, ou d'une BD, d'un manga
-     * ou d'un comics par son ISBN-13 (le champ `universe` vaut `videogame` ou `book`).
+     * ou d'un comics par son ISBN-13. Le champ `universe` vaut `videogame` ou `book`.
+     * Coût : 1 jeton (0 si le code a déjà été facturé dans la journée).
      *
-     * Retourne les données complètes : buyback (loose/cib), offres marketplaces,
-     * historique de prix, et métadonnées.
+     * Champs : docs/jeux-video.md et docs/bd-manga-comics.md. Un champ inconnu est absent.
      *
      * @param string $ean Code EAN-13 ou ISBN-13 (13 chiffres)
      *
-     * @return array{
-     *     success: bool,
-     *     ean: string,
-     *     title: string,
-     *     platform: array{code: string, label: string, brand: string, support: string},
-     *     identifiers: array{asin: string, rakutenId: string},
-     *     buyback: array{currency: string, argus: int, source: string, is_retrogaming: int, retrogaming: array},
-     *     marketplaces: array{offers: array, best: array},
-     *     images: array{cover: string, platform: string},
-     *     history: array{months: array},
-     *     meta: array{version: string, updated_at: string, cache_ttl_seconds: int, request_id: string, credits_used: int}
-     * }
+     * @return array{success: bool, universe: string, title?: string, buyback?: array, meta: array}
      *
      * @throws InvalidArgumentException Si l'EAN est invalide
      * @throws RuntimeException         Si la requête échoue
