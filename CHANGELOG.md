@@ -4,7 +4,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Les ver
 [Semantic Versioning](https://semver.org/lang/fr/). Le format de l'API reste `v1` : les champs ajoutés n'en changent pas
 la version.
 
-## [Non publié]
+## [1.1.1] - 2026-12-16
 
 ### Documentation
 - Documentation de référence dans `docs/` : conventions, jetons et limites, erreurs, une page par univers avec tous les
@@ -12,6 +12,11 @@ la version.
 - Spécification OpenAPI 3.1 (`openapi.yaml`).
 - `buyback.argus` d'un jeu rétro en cartouche : c'est la cote du jeu seul ; l'exemple précédent indiquait à tort la
   cote complet en boîte.
+
+### Modifié
+- `examples/get_item.php` tolère les champs absents (jeu sur disque, référence sans offres ni historique).
+- Description du paquet Composer : les trois univers (jeux vidéo, BD / mangas / comics, cartes).
+- `User-Agent` du client : `voxsoft-php/1.1.1`.
 
 ## [1.1.0] - 2026-12-16
 
@@ -34,6 +39,6 @@ la version.
 - Client PHP de l'API VoxSoft : `getByEan()` pour la fiche et la cote d'un jeu vidéo par EAN.
 - `ApiException` avec code HTTP et code d'erreur.
 
-[Non publié]: https://github.com/e5k1m0/voxsoft-api/compare/v1.1.0...HEAD
+[1.1.1]: https://github.com/e5k1m0/voxsoft-api/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/e5k1m0/voxsoft-api/releases/tag/v1.1.0
 [1.0.0]: https://github.com/e5k1m0/voxsoft-api/commit/2d292f6

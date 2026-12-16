@@ -20,7 +20,7 @@ use InvalidArgumentException;
 class Client
 {
     private const BASE_URL = 'https://api.voxsoft.fr';
-    private const VERSION = '1.1.0';
+    private const VERSION = '1.1.1';
     private const TIMEOUT = 15;
 
     private string $apiKey;

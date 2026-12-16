@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: API VoxSoft
-  version: "1.1.0"
+  version: "1.1.1"
   summary: Référentiel produit et cote d'occasion en euros des jeux vidéo, des BD, mangas et comics, et des cartes à collectionner.
   description: |
     Fiche produit et cote d'occasion, en euros, pour trois univers :
