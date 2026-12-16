@@ -15,7 +15,7 @@ info:
     délivrée avec sa cote, une même référence ne comptant qu'une fois par jour. Un champ inconnu est absent de la
     réponse (jamais `null`).
 
-    Documentation complète : https://github.com/e5k1m0/voxsoft-api/tree/master/docs
+    Documentation complète : https://github.com/e5k1m0/voxsoft-api/tree/main/docs
   contact:
     name: VoxSoft
     url: https://voxsoft.fr/go/contact.php
