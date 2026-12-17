@@ -10,6 +10,9 @@ GET /v1/ean/{code}
 |---|---|---|
 | `code` | chemin | ISBN-13 : 13 chiffres, sans tiret (`978…` ou `979…`). Un ISBN-10 se convertit en ISBN-13 avant l'appel |
 
+Les 100 meilleures ventes et les nouveautés de chaque univers (BD, mangas, comics), avec leur ISBN, sont dans
+[Listes](listes.md).
+
 Coût : 1 jeton, une seule fois par jour pour un même code. C'est la même route que les jeux vidéo ; le champ `universe`
 vaut `book` pour un livre. Les coffrets et artbooks vendus sous un EAN hors ISBN sont aussi trouvés par cette route.
 

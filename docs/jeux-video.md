@@ -10,6 +10,8 @@ GET /v1/ean/{code}
 |---|---|---|
 | `code` | chemin | EAN-13 du jeu : 13 chiffres. Un UPC à 12 chiffres se complète d'un `0` en tête |
 
+Les 100 meilleures ventes et les nouveautés des consoles en vente, avec leur EAN, sont dans [Listes](listes.md).
+
 Coût : 1 jeton, une seule fois par jour pour un même code. La même route sert les livres : un code qui commence par
 `978` ou `979` est d'abord cherché dans le catalogue BD, manga, comics (voir [BD, mangas, comics](bd-manga-comics.md)).
 Le champ `universe` vaut `videogame` pour un jeu.

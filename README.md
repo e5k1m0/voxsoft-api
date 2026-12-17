@@ -10,18 +10,21 @@ Ce dépôt contient la documentation de référence de l'API, sa spécification 
 [![Packagist](https://img.shields.io/badge/packagist-e5k1m0%2Fvoxsoft--api-orange)](https://packagist.org/packages/e5k1m0/voxsoft-api)
 [![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1-6BA539.svg)](openapi.yaml)
 
-L'API sert à deux choses, séparément ou ensemble :
+L'API sert à trois choses, séparément ou ensemble :
 
-- **construire un référentiel produit** : à partir d'un EAN, d'un ISBN ou d'un numéro de carte, une fiche propre
-  (titre, plateforme ou série, éditeur, auteurs, date de sortie, visuels) ;
+- **décrire un produit** : à partir d'un EAN, d'un ISBN ou d'un numéro de carte, une fiche propre (titre, plateforme ou
+  série, éditeur, auteurs, date de sortie, visuels) ;
 - **coter** : la cote d'occasion en euros de chaque référence, pour fixer un prix de rachat ou de vente et suivre le
-  marché.
+  marché ;
+- **suivre le marché du neuf** : les 100 meilleures ventes et les nouveautés de chaque console en vente et de chaque
+  univers de livres (BD, mangas, comics), avec leur code-barres, pour que votre catalogue reste à jour.
 
-> English: product reference data and second-hand values in EUR, to build a product catalogue and/or price items.
-> Video games, retro and current (35,000 items, by EAN-13). Comics, manga and bandes dessinées (140,000 items by
-> ISBN-13, 98 % priced). Trading cards: Pokémon, Magic: The Gathering, One Piece Card Game (127,797 cards, 126,535
-> priced, 930 sets, one value per finish, sealed products listed). REST, JSON, Bearer token, OpenAPI 3.1
-> specification. Paid access for businesses after review: <https://voxsoft.fr>.
+> English: product reference data and second-hand values in EUR, to describe and price items. Video games, retro and
+> current (35,000 items, by EAN-13). Comics, manga and bandes dessinées (140,000 items by ISBN-13, 98 % priced).
+> Trading cards: Pokémon, Magic: The Gathering, One Piece Card Game (127,797 cards, 126,535 priced, 930 sets, one value
+> per finish, sealed products listed). Top 100 best sellers and new releases (last 90 days and next 6 months) for
+> current consoles and for comics / manga / BD. REST, JSON, Bearer token, OpenAPI 3.1 specification. Paid access for
+> businesses after review: <https://voxsoft.fr>.
 
 ## Couverture
 
@@ -33,7 +36,7 @@ L'API sert à deux choses, séparément ou ensemble :
 | Cartes Magic: The Gathering | nom, numéro, série | 101 787 | 100 588 |
 | Cartes One Piece Card Game | nom, numéro, code (`OP01-120`) | 4 478 | 4 471 |
 
-Chiffres de décembre 2026. Plus de 240 000 prix sont relevés chaque jour.
+Chiffres de décembre 2026. 2 300 000 données sont reçues et analysées chaque jour.
 
 - **Jeux vidéo** : de la Master System à la Switch 2, cartouches et disques, éditions PAL et import.
 - **BD, mangas, comics** : série, tome, auteurs, éditeur, avec la fiabilité et la tendance de chaque cote.
@@ -41,6 +44,8 @@ Chiffres de décembre 2026. Plus de 240 000 prix sont relevés chaque jour.
   Pokémon du Set de Base (1999) à Règne Delta (2026), Magic de Limited Edition Alpha (1993) à Star Trek (2026), One
   Piece de OP-01 à OP-18 avec les Extra Boosters, les Premium Boosters et les decks de démarrage. Détail par jeu dans
   [Cartes](docs/cartes.md#couverture).
+- **Listes** : top 100 et nouveautés pour PS5, PS4, Switch 2, Switch, Xbox Series X|S, et pour les BD, les mangas et
+  les comics. Détail dans [Listes](docs/listes.md).
 
 ## Démarrage
 
@@ -74,6 +79,10 @@ $card  = $client->getCard($found['cards'][0]['id']);
 foreach ($card['buyback']['quotes'] as $quote) {
     echo $quote['label'] . ' : ' . $quote['argus'] . " EUR\n";   // Normale : 6.4 EUR, 1re édition : 21.5 EUR
 }
+
+// Listes : les 100 meilleures ventes PS5 avec leur cote, les nouveautés manga avec leur ISBN (100 jetons chacune)
+$top = $client->getGameTop('ps5');
+$new = $client->getBookReleases('manga');
 ```
 
 En HTTP :
@@ -82,6 +91,7 @@ En HTTP :
 curl -H "Authorization: Bearer $VOXSOFT_API_KEY" https://api.voxsoft.fr/v1/ean/0045496460402
 curl -H "Authorization: Bearer $VOXSOFT_API_KEY" "https://api.voxsoft.fr/v1/cards/search?q=pikachu+58/102&game=pokemon"
 curl -H "Authorization: Bearer $VOXSOFT_API_KEY" https://api.voxsoft.fr/v1/cards/513
+curl -H "Authorization: Bearer $VOXSOFT_API_KEY" "https://api.voxsoft.fr/v1/games/top?platform=ps5"
 ```
 
 Les valeurs des exemples sont des illustrations.
@@ -91,11 +101,12 @@ Les valeurs des exemples sont des illustrations.
 | Page | Contenu |
 |---|---|
 | [Conventions](docs/conventions.md) | Adresse, authentification, format, champs absents, dates, cache, versions |
-| [Jetons et limites](docs/jetons-et-limites.md) | Coût de chaque route, limites par minute, jour et mois, en-têtes de quota |
+| [Jetons et limites](docs/jetons-et-limites.md) | Coût de chaque route, limite par minute et crédit du mois, en-têtes de quota |
 | [Erreurs](docs/erreurs.md) | Codes d'erreur et conduite à tenir |
 | [Jeux vidéo](docs/jeux-video.md) | `GET /v1/ean/{code}` : tous les champs d'un jeu vidéo |
 | [BD, mangas, comics](docs/bd-manga-comics.md) | `GET /v1/ean/{code}` : tous les champs d'un livre |
 | [Cartes](docs/cartes.md) | Les 7 routes `/v1/cards` : recherche, fiche, cotes, jeux, blocs, séries |
+| [Listes](docs/listes.md) | Consoles en vente, top 100 et nouveautés des jeux vidéo et des livres |
 | [Client PHP](docs/client-php.md) | Méthodes, exceptions, exemples |
 | [OpenAPI](openapi.yaml) | Spécification OpenAPI 3.1, pour générer un client ou importer l'API dans un outil |
 | [Journal des versions](CHANGELOG.md) | Évolutions du format et du client |
@@ -112,8 +123,14 @@ Les valeurs des exemples sont des illustrations.
 | `/v1/cards/games` | Jeux couverts | 1 |
 | `/v1/cards/blocs?game=` | Blocs d'un jeu | 1 |
 | `/v1/cards/series?bloc=` | Séries d'un bloc | 1 |
+| `/v1/platforms` | Consoles encore en vente | 1 |
+| `/v1/games/top?platform=` | 100 jeux les plus vendus d'une console, avec leur cote | 100 |
+| `/v1/games/releases` | Jeux sortis depuis 90 jours ou à sortir dans les 6 mois | 100 |
+| `/v1/books/top?category=` | 100 BD, mangas ou comics les plus vendus, avec leur cote | 100 |
+| `/v1/books/releases?category=` | BD, mangas ou comics sortis depuis 90 jours ou à sortir dans les 6 mois | 100 |
 
-Une même référence ne compte qu'une fois par jour. Une erreur ne coûte rien.
+Une même référence ne compte qu'une fois par jour ; une liste se paie à chaque appel. Une erreur ne coûte rien. Le
+crédit est mensuel, sans plafond par jour.
 
 ## Accès
 
@@ -124,9 +141,9 @@ magasins, éditeurs de logiciels de caisse. Un assistant IA peut l'interroger po
 - Offres et crédits de jetons : <https://voxsoft.fr/content/api-tarifs.php>
 - Conditions d'utilisation : <https://voxsoft.fr/go/cgu.php>
 
-L'API n'est pas ouverte aux comparateurs de prix ni aux services qui redistribuent les données. Les données peuvent être
-affichées dans vos outils et à vos clients, fiche par fiche ; constituer une base à partir de l'API, la revendre ou
-entraîner un modèle avec n'est pas autorisé.
+L'API n'est pas ouverte aux comparateurs de prix ni aux services qui redistribuent les données. Les données servent dans
+vos outils et auprès de vos clients, pendant votre abonnement : les revendre, les mettre à disposition d'un tiers ou
+entraîner un modèle avec n'est pas autorisé, et elles se suppriment à la fin de l'abonnement.
 
 L'outil web VoxSoft se teste gratuitement (10 cotes par jour, sans carte bancaire). L'API n'a pas d'essai libre.
 

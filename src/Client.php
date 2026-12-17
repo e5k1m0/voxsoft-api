@@ -12,7 +12,8 @@ use InvalidArgumentException;
  *
  * Client PHP officiel pour l'API Voxsoft : la fiche et la cote d'occasion, en euros,
  * des jeux vidéo (EAN), des BD, mangas et comics (ISBN) et des cartes à collectionner
- * (Pokémon, Magic: The Gathering, One Piece Card Game).
+ * (Pokémon, Magic: The Gathering, One Piece Card Game), plus les meilleures ventes et les
+ * nouveautés des consoles en vente et des livres.
  *
  * @see https://www.voxsoft.fr Documentation API
  * @see https://www.voxgaming.fr Plateforme communautaire
@@ -20,7 +21,7 @@ use InvalidArgumentException;
 class Client
 {
     private const BASE_URL = 'https://api.voxsoft.fr';
-    private const VERSION = '1.1.1';
+    private const VERSION = '1.2.0';
     private const TIMEOUT = 15;
 
     private string $apiKey;
@@ -195,6 +196,105 @@ class Client
     public function getSeriesCards(int $seriesId): array
     {
         return $this->request('GET', "/v1/cards/series/{$seriesId}");
+    }
+
+    /**
+     * Liste les consoles encore en vente : celles qui ont un top et des nouveautés. Coût : 1 jeton.
+     *
+     * @return array{success: bool, universe: string, platforms: array, meta: array}
+     *
+     * @throws RuntimeException Si la requête échoue
+     */
+    public function getPlatforms(): array
+    {
+        return $this->request('GET', '/v1/platforms');
+    }
+
+    /**
+     * Les 100 jeux les plus vendus d'une console en vente, avec leur EAN et leur cote.
+     * Coût : 100 jetons à chaque appel.
+     *
+     * @param string $platform Code de console de getPlatforms() : 'ps5', 'ps4', 'switch-2', 'switch', 'xbox-series'
+     *
+     * @return array{success: bool, universe: string, list: string, platform: string, count: int, items: array, meta: array}
+     *
+     * @throws InvalidArgumentException Si la console est vide
+     * @throws RuntimeException         Si la requête échoue
+     */
+    public function getGameTop(string $platform): array
+    {
+        $platform = trim($platform);
+
+        if ($platform === '') {
+            throw new InvalidArgumentException('Indiquez une console (code de getPlatforms()).');
+        }
+
+        return $this->request('GET', '/v1/games/top?' . http_build_query(['platform' => $platform]));
+    }
+
+    /**
+     * Les jeux sortis dans les 90 derniers jours ou à sortir dans les 6 prochains mois, sur les consoles en vente,
+     * avec leur EAN, sans cote. Coût : 100 jetons à chaque appel.
+     *
+     * @param string $platform '' (toutes les consoles en vente) ou un code de getPlatforms()
+     *
+     * @return array{success: bool, universe: string, list: string, released_from: string, released_to: string, count: int, items: array, meta: array}
+     *
+     * @throws RuntimeException Si la requête échoue
+     */
+    public function getGameReleases(string $platform = ''): array
+    {
+        $platform = trim($platform);
+        $query = $platform !== '' ? '?' . http_build_query(['platform' => $platform]) : '';
+
+        return $this->request('GET', '/v1/games/releases' . $query);
+    }
+
+    /**
+     * Les 100 BD, mangas ou comics les plus vendus, avec leur ISBN et leur cote. Coût : 100 jetons à chaque appel.
+     *
+     * @param string $category 'bd', 'manga' ou 'comics'
+     *
+     * @return array{success: bool, universe: string, list: string, category: string, count: int, items: array, meta: array}
+     *
+     * @throws InvalidArgumentException Si l'univers est inconnu
+     * @throws RuntimeException         Si la requête échoue
+     */
+    public function getBookTop(string $category): array
+    {
+        return $this->request('GET', '/v1/books/top?' . http_build_query(['category' => $this->bookCategory($category)]));
+    }
+
+    /**
+     * Les BD, mangas ou comics sortis dans les 90 derniers jours ou à sortir dans les 6 prochains mois, avec leur ISBN,
+     * sans cote. Coût : 100 jetons à chaque appel.
+     *
+     * @param string $category 'bd', 'manga' ou 'comics'
+     *
+     * @return array{success: bool, universe: string, list: string, category: string, released_from: string, released_to: string, count: int, items: array, meta: array}
+     *
+     * @throws InvalidArgumentException Si l'univers est inconnu
+     * @throws RuntimeException         Si la requête échoue
+     */
+    public function getBookReleases(string $category): array
+    {
+        return $this->request('GET', '/v1/books/releases?' . http_build_query(['category' => $this->bookCategory($category)]));
+    }
+
+    /**
+     * Vérifie l'univers d'une liste de livres avant l'envoi : une faute de frappe ne consomme aucun jeton.
+     *
+     * @throws InvalidArgumentException Si l'univers est inconnu
+     */
+    private function bookCategory(string $category): string
+    {
+        $category = strtolower(trim($category));
+
+        if (!in_array($category, ['bd', 'manga', 'comics'], true)) {
+            throw new InvalidArgumentException("Univers inconnu : « {$category} ». Valeurs : bd, manga, comics.");
+        }
+
+        return $category;
     }
 
     /**

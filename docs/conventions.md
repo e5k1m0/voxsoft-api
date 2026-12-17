@@ -77,7 +77,7 @@ ce qui se revend vite. Les cartes n'ont pas de bloc `popularity`.
 | `cache_ttl_seconds` | integer | Durée de validité conseillée de la réponse (fiches EAN / ISBN) |
 | `request_id` | string | Identifiant de l'appel, à donner au support en cas de problème |
 | `credits_used` | integer | Jetons décomptés pour cet appel |
-| `credits_left` | integer | Jetons restants après l'appel (le plus petit du crédit du jour et du crédit du mois) |
+| `credits_left` | integer | Jetons restants dans le crédit du mois, après l'appel |
 
 ## Cache
 
@@ -86,7 +86,7 @@ l'appel suivant : si la fiche n'a pas changé, la réponse est un `304 Not Modif
 
 Les réponses portent `Cache-Control: private` : elles sont propres à votre clé et ne doivent pas être stockées dans un
 cache partagé. Les fiches EAN / ISBN se gardent 24 heures (`max-age=86400`), comme les référentiels de cartes (jeux,
-blocs, séries).
+blocs, séries) et la liste des consoles en vente.
 
 ## En-têtes de réponse
 
@@ -94,7 +94,6 @@ blocs, séries).
 |---|---|
 | `ETag` | Empreinte de la fiche, pour `If-None-Match` |
 | `X-RateLimit-Limit-Minute`, `X-RateLimit-Remaining-Minute`, `X-RateLimit-Reset-Minute` | Appels par minute |
-| `X-RateLimit-Limit-Day`, `X-RateLimit-Remaining-Day`, `X-RateLimit-Reset-Day` | Jetons du jour |
 | `X-RateLimit-Limit-Month`, `X-RateLimit-Remaining-Month`, `X-RateLimit-Reset-Month` | Jetons du mois |
 | `Retry-After` | Secondes à attendre, sur un `429` dû à la limite par minute |
 

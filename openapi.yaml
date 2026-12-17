@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: API VoxSoft
-  version: "1.1.1"
+  version: "1.2.0"
   summary: Référentiel produit et cote d'occasion en euros des jeux vidéo, des BD, mangas et comics, et des cartes à collectionner.
   description: |
     Fiche produit et cote d'occasion, en euros, pour trois univers :
@@ -9,11 +9,12 @@ info:
     - jeux vidéo rétro et récents, par EAN-13 ;
     - BD, mangas et comics, par ISBN-13 ;
     - cartes à collectionner Pokémon, Magic: The Gathering et One Piece Card Game, par nom, numéro ou série,
-      avec une cote par finition, et leurs produits scellés.
+      avec une cote par finition, et leurs produits scellés ;
+    - les 100 meilleures ventes et les nouveautés des consoles en vente et des BD, mangas et comics.
 
     Accès réservé aux professionnels, après validation du projet. Consommation en jetons : 1 jeton par référence
-    délivrée avec sa cote, une même référence ne comptant qu'une fois par jour. Un champ inconnu est absent de la
-    réponse (jamais `null`).
+    délivrée avec sa cote, une même référence ne comptant qu'une fois par jour ; 100 jetons par liste. Crédit
+    mensuel, sans plafond par jour. Un champ inconnu est absent de la réponse (jamais `null`).
 
     Documentation complète : https://github.com/e5k1m0/voxsoft-api/tree/main/docs
   contact:
@@ -35,6 +36,8 @@ tags:
     description: Cartes à collectionner Pokémon, Magic, One Piece et produits scellés.
   - name: Référentiel cartes
     description: Jeux, blocs et séries de cartes.
+  - name: Listes
+    description: Consoles en vente, top 100 et nouveautés des jeux vidéo et des livres.
 
 paths:
   /v1/ean/{code}:
@@ -327,6 +330,172 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
 
+  /v1/platforms:
+    get:
+      tags: [Listes]
+      operationId: getPlatforms
+      summary: Consoles encore en vente
+      description: "Les consoles qui ont un top 100 et des nouveautés. Coût : 1 jeton."
+      responses:
+        '200':
+          description: Consoles en vente.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, universe, platforms, meta]
+                properties:
+                  success: { type: boolean, const: true }
+                  universe: { type: string, const: videogame }
+                  platforms:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, name]
+                      properties:
+                        code: { $ref: '#/components/schemas/PlatformCode' }
+                        name: { type: string, examples: [PS5] }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+
+  /v1/games/top:
+    get:
+      tags: [Listes]
+      operationId: getGameTop
+      summary: Les 100 jeux les plus vendus d'une console en vente, avec leur cote
+      description: |
+        Classement des ventes en ligne du moment, éditions et consoles comprises. Coût : 100 jetons à chaque appel.
+        Une console qui n'est plus en vente donne une erreur 400 `invalid_platform`, sans jeton décompté.
+      parameters:
+        - $ref: '#/components/parameters/PlatformRequired'
+      responses:
+        '200':
+          description: Top 100.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, universe, list, platform, count, items, meta]
+                properties:
+                  success: { type: boolean, const: true }
+                  universe: { type: string, const: videogame }
+                  list: { type: string, const: top }
+                  platform: { $ref: '#/components/schemas/PlatformCode' }
+                  count: { type: integer, maximum: 100 }
+                  items:
+                    type: array
+                    maxItems: 100
+                    items: { $ref: '#/components/schemas/GameListItem' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+
+  /v1/games/releases:
+    get:
+      tags: [Listes]
+      operationId: getGameReleases
+      summary: Jeux sortis depuis 90 jours ou à sortir dans les 6 mois, sur les consoles en vente
+      description: |
+        Seules les références dont la date de sortie est connue au jour. Sans cote : la cote se demande par
+        `/v1/ean/{code}`. Pas de pagination. Coût : 100 jetons à chaque appel.
+      parameters:
+        - $ref: '#/components/parameters/PlatformOptional'
+      responses:
+        '200':
+          description: Nouveautés, de la plus récente à la plus ancienne.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, universe, list, released_from, released_to, count, items, meta]
+                properties:
+                  success: { type: boolean, const: true }
+                  universe: { type: string, const: videogame }
+                  list: { type: string, const: releases }
+                  platform: { $ref: '#/components/schemas/PlatformCode' }
+                  released_from: { type: string, format: date }
+                  released_to: { type: string, format: date }
+                  count: { type: integer }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/GameListItem' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+
+  /v1/books/top:
+    get:
+      tags: [Listes]
+      operationId: getBookTop
+      summary: Les 100 BD, mangas ou comics les plus vendus, avec leur cote
+      description: "Classement des ventes en ligne du moment. Coût : 100 jetons à chaque appel."
+      parameters:
+        - $ref: '#/components/parameters/BookCategory'
+      responses:
+        '200':
+          description: Top 100.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, universe, list, category, count, items, meta]
+                properties:
+                  success: { type: boolean, const: true }
+                  universe: { type: string, const: book }
+                  list: { type: string, const: top }
+                  category: { $ref: '#/components/schemas/BookCategory' }
+                  count: { type: integer, maximum: 100 }
+                  items:
+                    type: array
+                    maxItems: 100
+                    items: { $ref: '#/components/schemas/BookListItem' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+
+  /v1/books/releases:
+    get:
+      tags: [Listes]
+      operationId: getBookReleases
+      summary: BD, mangas ou comics sortis depuis 90 jours ou à sortir dans les 6 mois
+      description: |
+        Seules les références dont la date de sortie est connue au jour. Sans cote : la cote se demande par
+        `/v1/ean/{code}`. Pas de pagination. Coût : 100 jetons à chaque appel.
+      parameters:
+        - $ref: '#/components/parameters/BookCategory'
+      responses:
+        '200':
+          description: Nouveautés, de la plus récente à la plus ancienne.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, universe, list, category, released_from, released_to, count, items, meta]
+                properties:
+                  success: { type: boolean, const: true }
+                  universe: { type: string, const: book }
+                  list: { type: string, const: releases }
+                  category: { $ref: '#/components/schemas/BookCategory' }
+                  released_from: { type: string, format: date }
+                  released_to: { type: string, format: date }
+                  count: { type: integer }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/BookListItem' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -355,6 +524,23 @@ components:
       in: query
       required: true
       schema: { $ref: '#/components/schemas/GameCode' }
+    PlatformRequired:
+      name: platform
+      in: query
+      required: true
+      description: Code d'une console en vente (`/v1/platforms`).
+      schema: { $ref: '#/components/schemas/PlatformCode' }
+    PlatformOptional:
+      name: platform
+      in: query
+      required: false
+      description: Code d'une console en vente (`/v1/platforms`). Absent = toutes les consoles en vente.
+      schema: { $ref: '#/components/schemas/PlatformCode' }
+    BookCategory:
+      name: category
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/BookCategory' }
 
   headers:
     ETag:
@@ -378,7 +564,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     RateLimited:
-      description: Limite par minute, crédit du jour ou du mois atteint. Rien n'est décompté.
+      description: Limite par minute atteinte, ou crédit du mois qui ne couvre pas l'appel. Rien n'est décompté.
       headers:
         Retry-After:
           description: Secondes à attendre (limite par minute).
@@ -393,6 +579,35 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
 
   schemas:
+    PlatformCode:
+      type: string
+      enum: [ps5, ps4, switch-2, switch, xbox-series]
+      description: Console encore en vente. La liste à jour est donnée par `/v1/platforms`.
+    BookCategory:
+      type: string
+      enum: [bd, manga, comics]
+    GameListItem:
+      type: object
+      required: [ean, title, platform]
+      properties:
+        rank: { type: integer, minimum: 1, maximum: 100, description: "Top seulement." }
+        ean: { type: string, pattern: '^\d{13}$' }
+        title: { type: string }
+        platform: { $ref: '#/components/schemas/PlatformCode' }
+        release_date: { type: string, format: date, description: "Toujours présente dans les nouveautés." }
+        argus: { type: number, description: "Top seulement : cote d'occasion en euros. Absente si la référence n'est pas cotée." }
+    BookListItem:
+      type: object
+      required: [ean, title, category]
+      properties:
+        rank: { type: integer, minimum: 1, maximum: 100, description: "Top seulement." }
+        ean: { type: string, pattern: '^\d{13}$', description: ISBN-13 }
+        title: { type: string }
+        category: { $ref: '#/components/schemas/BookCategory' }
+        series: { type: string }
+        volume: { type: integer }
+        release_date: { type: string, format: date, description: "Toujours présente dans les nouveautés." }
+        argus: { type: number, description: "Top seulement : cote d'occasion en euros. Absente si la référence n'est pas cotée." }
     Error:
       type: object
       required: [success, error, message]
@@ -401,6 +616,7 @@ components:
         error:
           type: string
           enum: [invalid_ean, invalid_route, invalid_query, invalid_game, invalid_type, invalid_ids, too_many_ids,
+                 invalid_platform, invalid_category,
                  unauthorized, not_found, method_not_allowed, rate_limited, server_error, upstream_error]
         message: { type: string, description: "Texte lisible, susceptible de changer." }
         credits_needed: { type: integer, description: "429 : jetons que coûtait l'appel." }
@@ -416,7 +632,7 @@ components:
         cache_ttl_seconds: { type: integer }
         request_id: { type: string }
         credits_used: { type: integer }
-        credits_left: { type: integer }
+        credits_left: { type: integer, description: "Jetons restants dans le crédit du mois." }
 
     Popularity:
       type: object

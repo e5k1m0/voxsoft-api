@@ -1,6 +1,6 @@
 {
     "name": "e5k1m0/voxsoft-api",
-    "description": "Client PHP de l'API VoxSoft : référentiel produit et cote d'occasion en euros. Jeux vidéo rétro et récents (EAN), BD, mangas et comics (ISBN), cartes Pokémon, Magic: The Gathering et One Piece Card Game.",
+    "description": "Client PHP de l'API VoxSoft : référentiel produit et cote d'occasion en euros. Jeux vidéo rétro et récents (EAN), BD, mangas et comics (ISBN), cartes Pokémon, Magic: The Gathering et One Piece Card Game ; meilleures ventes et nouveautés.",
     "type": "library",
     "license": "MIT",
     "keywords": [
